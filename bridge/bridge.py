@@ -6,22 +6,28 @@
   - 1.5초 꾹 눌러 비우면     : RESET    -> lamp_state.level = 0
   - 앱에서 해 띄우기/밝기 등 : commands 표 -> 조명에 S / R / B40 전송
 
+필요한 것: pyserial 하나 (Supabase 는 파이썬 기본 기능으로 직접 불러요)
 실행:  python bridge.py      (끝낼 때 Ctrl+C)
-필요:  같은 폴더 위 haeon/.env 에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+설정:  haeon/.env 에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
 """
 
+import json
 import os
+import ssl
 import sys
-import time
 import threading
+import time
+import urllib.error
+import urllib.request
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dotenv import load_dotenv
-from serial import Serial
-from serial.tools import list_ports
-from supabase import create_client
+try:
+    from serial import Serial
+    from serial.tools import list_ports
+except ImportError:
+    sys.exit("pyserial 이 없어요. 설명서의 'pip install pyserial' 을 먼저 해주세요.")
 
 BAUD = 9600
 POLL_SEC = 0.25          # 앱 명령 확인 간격
@@ -37,16 +43,59 @@ def log(msg: str) -> None:
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-def load_config():
+def load_env():
     here = Path(__file__).resolve().parent
     for p in (here / ".env", here.parent / ".env"):
         if p.exists():
-            load_dotenv(p)
-    url = (os.getenv("VITE_SUPABASE_URL") or "").strip()
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    url = (os.getenv("VITE_SUPABASE_URL") or "").strip().rstrip("/")
     key = (os.getenv("VITE_SUPABASE_ANON_KEY") or "").strip()
     if not url or not key:
         sys.exit("haeon/.env 에 VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY 를 넣어주세요.")
     return url, key
+
+
+def ssl_context():
+    try:
+        import certifi  # 있으면 이걸로 인증서를 확인해요
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+class Rest:
+    """Supabase REST 를 파이썬 기본 기능으로 부르는 작은 도우미"""
+
+    def __init__(self, url, key):
+        self.base = url + "/rest/v1/"
+        self.headers = {
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        }
+        self.ctx = ssl_context()
+
+    def call(self, method, path, body=None, want=False):
+        data = json.dumps(body).encode() if body is not None else None
+        headers = dict(self.headers)
+        headers["Prefer"] = "return=representation" if want else "return=minimal"
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
+        with urllib.request.urlopen(req, timeout=6, context=self.ctx) as r:
+            raw = r.read()
+        return json.loads(raw) if raw else None
+
+    def get(self, path):
+        return self.call("GET", path, want=True) or []
+
+    def patch(self, path, body):
+        self.call("PATCH", path, body)
+
+    def post(self, path, body):
+        self.call("POST", path, body)
 
 
 def find_port() -> str:
@@ -58,8 +107,8 @@ def find_port() -> str:
 
 
 class Bridge:
-    def __init__(self, sb, ser: Serial):
-        self.sb = sb
+    def __init__(self, db: Rest, ser: Serial):
+        self.db = db
         self.ser = ser
         self.lock = threading.Lock()
         self.pending = deque()      # (보낸 시각, payload)
@@ -71,13 +120,13 @@ class Bridge:
         fields["updated_at"] = now_iso()
         fields["seen_at"] = now_iso()
         try:
-            self.sb.table("lamp_state").update(fields).eq("id", 1).execute()
+            self.db.patch("lamp_state?id=eq.1", fields)
         except Exception as e:
             log(f"상태 저장 실패: {e}")
 
     def heartbeat(self):
         try:
-            self.sb.table("lamp_state").update({"seen_at": now_iso()}).eq("id", 1).execute()
+            self.db.patch("lamp_state?id=eq.1", {"seen_at": now_iso()})
         except Exception as e:
             log(f"연결 표시 실패: {e}")
 
@@ -91,7 +140,8 @@ class Bridge:
     def restore(self):
         """아두이노는 USB 연결 때 처음부터 다시 켜지므로, 저장된 상태로 되돌려요."""
         try:
-            row = self.sb.table("lamp_state").select("*").eq("id", 1).single().execute().data
+            rows = self.db.get("lamp_state?id=eq.1&select=*")
+            row = rows[0] if rows else None
         except Exception as e:
             log(f"상태 불러오기 실패: {e}")
             row = None
@@ -129,7 +179,7 @@ class Bridge:
                     if payload.get(k):
                         row[k] = payload[k]
             try:
-                self.sb.table("stamps").insert(row).execute()
+                self.db.post("stamps", row)
             except Exception as e:
                 log(f"도장 저장 실패: {e}")
             self.set_state(level=n)
@@ -164,21 +214,20 @@ class Bridge:
     def clear_old_commands(self):
         """프로그램을 켜기 전에 쌓인 명령은 실행하지 않아요."""
         try:
-            self.sb.table("commands").update({"done": True}).eq("done", False).execute()
+            self.db.patch("commands?done=eq.false", {"done": True})
         except Exception as e:
             log(f"이전 명령 정리 실패: {e}")
 
     def poll_commands(self):
         try:
-            rows = (self.sb.table("commands").select("*").eq("done", False)
-                    .order("id").limit(10).execute().data) or []
+            rows = self.db.get("commands?done=eq.false&order=id.asc&limit=10&select=*")
         except Exception as e:
             log(f"명령 확인 실패: {e}")
             return
         for c in rows:
             cmd = (c.get("cmd") or "").strip().upper()
             try:
-                self.sb.table("commands").update({"done": True}).eq("id", c["id"]).execute()
+                self.db.patch(f"commands?id=eq.{c['id']}", {"done": True})
             except Exception as e:
                 log(f"명령 완료 표시 실패: {e}")
             if cmd == "S":
@@ -212,12 +261,18 @@ class Bridge:
 
 
 def main():
-    url, key = load_config()
-    sb = create_client(url, key)
+    url, key = load_env()
+    db = Rest(url, key)
+    try:
+        db.get("lamp_state?id=eq.1&select=id")
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Supabase 에 접속했지만 오류가 났어요 ({e.code}). setup.sql 을 실행했는지 확인해 주세요.")
+    except Exception as e:
+        sys.exit(f"Supabase 에 접속하지 못했어요: {e}")
     port = find_port()
     log(f"Supabase 연결, 조명 포트 {port}")
     with Serial(port, BAUD, timeout=0.1) as ser:
-        bridge = Bridge(sb, ser)
+        bridge = Bridge(db, ser)
         try:
             bridge.run()
         except KeyboardInterrupt:

@@ -1,7 +1,10 @@
-import { Sky, orbGradient } from "../components"
+import { Sky, TABBAR, clamp, orbGradient, useScreenH } from "../components"
 
 /** 함께: 친구 순위는 시연용 예시, '나'의 기록만 실제 값 */
 export function Together({ myDays, onInvite }: { myDays: number; onInvite: () => void }) {
+  const H = useScreenH()
+  const SKY = clamp(H - TABBAR - 340, 200, 340)
+  const k = SKY / 340
   const others = [
     { name: "민지", days: 21 },
     { name: "도윤", days: 14 },
@@ -23,13 +26,13 @@ export function Together({ myDays, onInvite }: { myDays: number; onInvite: () =>
 
   return (
     <div className="screen with-tabs">
-      <Sky style={{ height: 340, flex: "none" }}>
+      <Sky style={{ height: SKY, flex: "none" }}>
         <div style={{ position: "absolute", top: 22, left: 22 }}>
           <p className="t-label">같이 띄운 해</p>
           <p className="t-caption muted">이번 주, 이어서 채운 날</p>
         </div>
         {bubbles.map((b) => (
-          <div key={b.p.name} className="friend" style={{ width: b.s, height: b.s, left: `calc(${b.x}% - ${b.s / 2}px)`, top: `calc(${b.y}% - ${b.s / 2}px)`, background: orbGradient(b.c) }}>
+          <div key={b.p.name} className="friend" style={{ width: b.s * k, height: b.s * k, left: `calc(${b.x}% - ${(b.s * k) / 2}px)`, top: `calc(${b.y}% - ${(b.s * k) / 2}px)`, background: orbGradient(b.c), fontSize: k < 0.8 ? 11 : 13 }}>
             <span>
               {b.p.name}
               <small>{b.p.days}일</small>

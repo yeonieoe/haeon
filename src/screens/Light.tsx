@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Sky, THEMES, orbGradient, themeOf, type ThemeKey } from "../components"
+import { Sky, TABBAR, THEMES, clamp, orbGradient, themeOf, useScreenH, type ThemeKey } from "../components"
 import type { Lamp } from "../lib/types"
 
 const MODES = ["은은하게", "차례로", "반짝이게"] as const
@@ -18,6 +18,9 @@ export function Light({ lamp, streak, theme, setTheme, onApply, onClear }: Props
   const [mode, setMode] = useState<(typeof MODES)[number]>("차례로")
   const [busy, setBusy] = useState(false)
   const t = themeOf(theme)
+  const H = useScreenH()
+  const SKY = clamp(H - TABBAR - 470, 110, 300)
+  const SUN = Math.round(SKY * 0.75)
 
   const apply = async () => {
     setBusy(true)
@@ -27,8 +30,8 @@ export function Light({ lamp, streak, theme, setTheme, onApply, onClear }: Props
 
   return (
     <div className="screen with-tabs">
-      <Sky style={{ height: 300, flex: "none" }}>
-        <div className="sun" style={{ width: 230, height: 230, left: "calc(50% - 115px)", top: 80, background: orbGradient(t.stops), opacity: 0.35 + (pct / 100) * 0.65 }} />
+      <Sky style={{ height: SKY, flex: "none" }}>
+        <div className="sun" style={{ width: SUN, height: SUN, left: `calc(50% - ${SUN / 2}px)`, top: SKY - SUN * 0.85, background: orbGradient(t.stops), opacity: 0.35 + (pct / 100) * 0.65 }} />
       </Sky>
 
       <div className="panel" style={{ flex: 1, display: "flex", flexDirection: "column" }}>

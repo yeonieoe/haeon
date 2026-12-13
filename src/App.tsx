@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react"
-import { Icon, Logo, Sky, type ThemeKey } from "./components"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Icon, Logo, ScreenH, Sky, type ThemeKey } from "./components"
 import { useHaeon } from "./lib/useHaeon"
 import type { PraiseInput, Stamp } from "./lib/types"
 import { fullStreak } from "./lib/time"
@@ -39,12 +39,23 @@ export default function App() {
     window.setTimeout(() => setToast(null), 2600)
   }, [])
 
+  const pendingId = useRef(0)
   const onNewStamp = useCallback((s: Stamp) => {
+    pendingId.current++
     setBusy(false)
     setOverlay(s.level >= 9 ? { kind: "sunrise" } : { kind: "moment", stamp: s })
   }, [])
 
   const h = useHaeon(onNewStamp)
+  const phone = useRef<HTMLElement>(null)
+  const [screenH, setScreenH] = useState(844)
+  useEffect(() => {
+    const el = phone.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setScreenH(el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     const t = window.setTimeout(() => setOpening(false), 1600)
@@ -66,6 +77,7 @@ export default function App() {
       say(ok ? "칭찬을 남겼어요" : "저장하지 못했어요. 다시 눌러 주세요")
       return
     }
+    const myId = ++pendingId.current
     setBusy(true)
     const ok = await h.raiseSun(p.text || p.routine || p.mood ? p : null)
     if (!ok) {
@@ -75,13 +87,10 @@ export default function App() {
     }
     if (h.live && !h.connected) say("조명이 연결되면 바로 켜져요")
     window.setTimeout(() => {
-      setBusy((b) => {
-        if (b) {
-          setOverlay(null)
-          say("조명이 아직 답하지 않았어요. 노트북 연결 프로그램을 확인해 주세요")
-        }
-        return false
-      })
+      if (pendingId.current !== myId) return
+      setBusy(false)
+      setOverlay(null)
+      say("조명이 아직 답하지 않았어요. 노트북 연결 프로그램을 확인해 주세요")
     }, 6000)
   }
 
@@ -98,7 +107,8 @@ export default function App() {
         <p className="t-caption muted">휴대폰으로 열면 화면 전체로 볼 수 있어요</p>
       </aside>
 
-      <main className="phone">
+      <ScreenH.Provider value={screenH}>
+      <main className="phone" ref={phone}>
         {tab === "today" && (
           <Today
             lamp={h.lamp}
@@ -196,6 +206,7 @@ export default function App() {
           </Sky>
         )}
       </main>
+      </ScreenH.Provider>
     </div>
   )
 }

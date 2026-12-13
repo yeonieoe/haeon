@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Sky } from "../components"
+import { Sky, clamp, useScreenH } from "../components"
 import type { PraiseInput, Stamp } from "../lib/types"
 import { ORDINAL } from "../lib/time"
 
@@ -21,21 +21,23 @@ export function Memo({ nextLevel, editing, busy, onSubmit, onClose }: Props) {
   const [routine, setRoutine] = useState<string | null>(editing?.routine ?? null)
   const [mood, setMood] = useState<string | null>(editing?.mood ?? null)
   const n = editing ? editing.level : nextLevel
+  const H = useScreenH()
+  const SKY = clamp(H * 0.22, 110, 190)
 
   return (
     <div className="overlay" style={{ background: "var(--paper)", overflowY: "auto" }}>
-      <Sky style={{ height: 190, flex: "none" }}>
+      <Sky style={{ height: SKY, flex: "none" }}>
         <div style={{ position: "absolute", top: 22, left: 22, right: 22, display: "flex", justifyContent: "space-between" }}>
           <p className="t-label">{ORDINAL[n] ?? n} 번째 칭찬</p>
           <button className="t-label" onClick={onClose}>
             닫기
           </button>
         </div>
-        <div className="sun" style={{ width: 150, height: 150, right: 40, top: 120 }} />
+        <div className="sun" style={{ width: 150, height: 150, right: 40, top: SKY - 70 }} />
       </Sky>
 
       <div className="panel" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <h1 className="t-headline lavender" style={{ marginTop: 8 }}>
+        <h1 className="t-headline lavender" style={{ marginTop: 0 }}>
           오늘 해낸 일 중에
           <br />
           가장 뿌듯한 건
@@ -43,7 +45,7 @@ export function Memo({ nextLevel, editing, busy, onSubmit, onClose }: Props) {
           뭐였나요?
         </h1>
 
-        <label style={{ marginTop: 32 }}>
+        <label style={{ marginTop: H < 760 ? 18 : 32 }}>
           <span className="t-label" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>
             칭찬 한 줄
           </span>
@@ -59,7 +61,7 @@ export function Memo({ nextLevel, editing, busy, onSubmit, onClose }: Props) {
           {text.length} / {MAX}
         </p>
 
-        <p className="t-label muted" style={{ marginTop: 28, marginBottom: 8 }}>
+        <p className="t-label muted" style={{ marginTop: H < 760 ? 16 : 28, marginBottom: 8 }}>
           루틴
         </p>
         <div className="chips">

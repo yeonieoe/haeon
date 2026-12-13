@@ -1,4 +1,10 @@
-import type { CSSProperties, ReactNode } from "react"
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react"
+
+/** 화면(폰 틀) 높이: 작은 화면에서는 하늘과 해를 줄여 한 화면에 맞춰요 */
+export const ScreenH = createContext(844)
+export const useScreenH = () => useContext(ScreenH)
+export const TABBAR = 72
+export const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)))
 
 export const STAGE = ["", "--stage-1", "--stage-2", "--stage-3", "--stage-4", "--stage-5", "--stage-6", "--stage-7", "--stage-8", "--stage-9"]
 export const stageColor = (n: number) => `var(${STAGE[Math.max(1, Math.min(9, n))]})`
@@ -34,9 +40,9 @@ export function Sun({ size, cx, horizon, level, theme = "sunrise" }: { size: num
 }
 
 /** 수면 빛 줄: 칭찬 한 번에 한 줄 */
-export function Reflection({ top, level, width = 300 }: { top: number; level: number; width?: number }) {
+export function Reflection({ top, level, width = 300, gap = 5 }: { top: number; level: number; width?: number; gap?: number }) {
   return (
-    <div className="reflection" style={{ top }}>
+    <div className="reflection" style={{ top, gap }}>
       {Array.from({ length: 9 }, (_, i) => {
         const n = 9 - i
         const on = n <= level

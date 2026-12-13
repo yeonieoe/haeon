@@ -1,14 +1,18 @@
-import { Reflection, Sky, Sun } from "../components"
+import { Reflection, Sky, Sun, clamp, useScreenH } from "../components"
 import type { Stamp } from "../lib/types"
 import { ORDINAL, countByDay, fullStreak, keyOf, objParticle } from "../lib/time"
 
 /** 도장 순간: 도장이 찍힐 때마다 */
 export function Moment({ stamp, onWrite, onClose }: { stamp: Stamp; onWrite: () => void; onClose: () => void }) {
   const n = stamp.level
+  const H = useScreenH()
+  const sc = Math.min(1, (H - 300) / 544)
   const RING_TOP = 150
   return (
     <div className="overlay">
       <Sky style={{ flex: 1, display: "flex", flexDirection: "column", background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-horizon) 100%)" }}>
+        <div style={{ position: "relative", height: 560 * sc, flex: "none" }}>
+        <div style={{ position: "absolute", left: "50%", top: 0, width: 390, height: 560, marginLeft: -195, transform: `scale(${sc})`, transformOrigin: "top center" }}>
         <div className="sun" style={{ width: 340, height: 340, left: "calc(50% - 170px)", top: 90, filter: "blur(28px)" }} />
         {/* 조명 판 아홉 장을 겹친 링 */}
         <div className="rings" style={{ top: RING_TOP, width: 230, height: 300 }}>
@@ -21,6 +25,8 @@ export function Moment({ stamp, onWrite, onClose }: { stamp: Stamp; onWrite: () 
             {n}
           </p>
           <p className="t-body">/ 9</p>
+        </div>
+        </div>
         </div>
 
         <div style={{ marginTop: "auto", padding: "0 22px 22px", position: "relative" }}>
@@ -66,11 +72,14 @@ export function Sunrise({ stamps, onRecord, onClose }: { stamps: Stamp[]; onReco
   const total = stamps.filter((s) => keyOf(s.created_at).slice(0, 7) === keyOf(now.toISOString()).slice(0, 7)).length
   const toNext = streak < 7 ? 7 - streak : streak < 14 ? 14 - streak : 0
   const nextName = streak < 7 ? "오로라 밤" : "노을"
-  const HORIZON = 500
+  const H = useScreenH()
+  const SKY = clamp(H - 250, 330, 590)
+  const HORIZON = Math.round(SKY * 0.85)
+  const SUN = Math.round(SKY * 0.44)
 
   return (
     <div className="overlay" style={{ background: "var(--paper)", overflowY: "auto" }}>
-      <Sky style={{ height: 590, flex: "none" }}>
+      <Sky style={{ height: SKY, flex: "none" }}>
         <div style={{ position: "absolute", top: 22, left: 22, right: 22 }}>
           <p className="t-label">오늘의 해가 떴어요</p>
           <h1 className="t-headline" style={{ marginTop: 10 }}>
@@ -79,10 +88,10 @@ export function Sunrise({ stamps, onRecord, onClose }: { stamps: Stamp[]; onReco
             해가 다 떴어요
           </h1>
         </div>
-        <Sun size={260} cx="50%" horizon={HORIZON} level={9} />
+        <Sun size={SUN} cx="50%" horizon={HORIZON} level={9} />
         <div style={{ position: "absolute", left: 0, right: 0, top: HORIZON, bottom: 0, background: "linear-gradient(180deg, var(--sky-haze) 0%, var(--sky-horizon) 100%)" }} />
         <div className="horizon" style={{ top: HORIZON }} />
-        <Reflection top={HORIZON + 10} level={9} width={330} />
+        <Reflection top={HORIZON + 8} level={9} width={330} gap={Math.max(1, Math.min(5, Math.round((SKY - HORIZON - 14) / 9 - 7)))} />
       </Sky>
       <div className="panel" style={{ flex: 1 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 12 }}>
