@@ -54,7 +54,6 @@ function Root() {
         <div className="app-only">
           <HaeonApp />
         </div>
-        {SITE_READY && tabs}
       </>
     )
 
