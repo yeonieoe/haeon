@@ -3,7 +3,7 @@
   "short_name": "해온",
   "description": "해 온 만큼, 해가 떠요",
   "lang": "ko",
-  "start_url": "./",
+  "start_url": "./?view=app",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

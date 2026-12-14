@@ -5,7 +5,7 @@ import Site from "./site/Site"
 import "./styles.css"
 
 type View = "site" | "app"
-const SITE_READY = false
+const SITE_READY = true
 
 /** 주소 하나에 탭 두 개: 웹사이트 | 앱
  *  - 휴대폰(좁은 화면)·홈 화면 앱·QR 은 앱이 먼저
@@ -37,23 +37,30 @@ function Root() {
     document.documentElement.classList.toggle("app-mode", view === "app" && !wide)
   }, [view, wide])
 
+  const tabs = (
+    <nav className={`topnav${wide ? "" : " compact"}`} aria-label="보기 전환">
+      <button className={view === "site" ? "on" : ""} onClick={() => go("site")}>
+        웹사이트
+      </button>
+      <button className={view === "app" ? "on" : ""} onClick={() => go("app")}>
+        앱
+      </button>
+    </nav>
+  )
+
   if (view === "app" && !wide)
     return (
-      <div className="app-only">
-        <HaeonApp />
-      </div>
+      <>
+        <div className="app-only">
+          <HaeonApp />
+        </div>
+        {SITE_READY && tabs}
+      </>
     )
 
   return (
     <>
-      {SITE_READY && <nav className="topnav" aria-label="보기 전환">
-        <button className={view === "site" ? "on" : ""} onClick={() => go("site")}>
-          웹사이트
-        </button>
-        <button className={view === "app" ? "on" : ""} onClick={() => go("app")}>
-          앱
-        </button>
-      </nav>}
+      {SITE_READY && tabs}
       {view === "site" ? (
         <Site onOpenApp={() => go("app")} />
       ) : (

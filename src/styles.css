@@ -59,3 +59,25 @@ html.app-mode, html.app-mode body { background: #a7b2e4; } /* 상태바 뒤 색 
 .hit:focus-visible { outline: 2px solid var(--sun-orange); outline-offset: 2px; }
 .site-qr { display: block; }
 .site-qr img { display: block; width: 100%; height: 100%; }
+
+/* 휴대폰: 탭을 작게, 앱 화면의 맨 위 빈 하늘(디자인 상태바 자리)에 */
+.topnav.compact { top: 6px; padding: 2px; border-radius: 16px; background: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.6); }
+.topnav.compact button { padding: 5px 14px; border-radius: 14px; font-size: 12px; }
+
+/* 웹사이트 첫 화면: 해 떠오르기 */
+.hero-grain { position: absolute; left: 0; top: 0; pointer-events: none; mix-blend-mode: multiply; }
+.hero-sun { animation: sunrise 2.8s cubic-bezier(0.22, 0.7, 0.2, 1) 0.3s both; }
+.hero-line { transform-origin: center; animation: lineIn 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero-logo { animation: logoIn 1.2s ease-out 0.1s both; }
+@keyframes sunrise { from { transform: translateY(330px); } to { transform: none; } }
+@keyframes lineIn { from { opacity: 0; transform: scaleX(0.4); } to { opacity: 1; transform: none; } }
+@keyframes logoIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* 스크롤하면 부드럽게 나타나기 */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-sun, .hero-line, .hero-logo { animation: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
