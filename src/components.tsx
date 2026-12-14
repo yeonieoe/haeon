@@ -232,10 +232,12 @@ export function Stage({ height, tabs, scroll, bands = [], bg = PAPER, children }
   const { w, h } = useScreen()
   const sw = Math.min(w / 390, 1.25)
   const tabH = tabs ? TAB_H * sw : 0
-  const s = scroll ? sw : Math.min(w / 390, (h - tabH) / height)
+  // 항상 가로 폭에 맞춰요. 화면이 짧은 폰은 옆이 비는 대신 살짝 스크롤돼요.
+  const s = sw
+  const fits = height * s <= h - tabH + 1
   const left = (w - 390 * s) / 2
   return (
-    <div className="stage" style={{ position: "absolute", inset: 0, bottom: tabH, overflowY: scroll ? "auto" : "hidden", overflowX: "hidden", background: bg }}>
+    <div className="stage" style={{ position: "absolute", inset: 0, bottom: tabH, overflowY: scroll || !fits ? "auto" : "hidden", overflowX: "hidden", background: bg }}>
       <div style={{ position: "relative", height: height * s, minHeight: "100%" }}>
         {bands.map((b, i) => (
           <div key={i} style={{ position: "absolute", left: 0, right: 0, top: b.top * s, height: b.height * s, background: b.bg }} />
