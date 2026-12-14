@@ -43,13 +43,20 @@ export default function HaeonApp() {
 
   // 폰 틀 크기 재기
   const phone = useRef<HTMLElement>(null)
-  const [size, setSize] = useState({ w: 390, h: 844 })
+  const [size, setSize] = useState({ w: 390, h: 844, top: 0 })
   useEffect(() => {
     const el = phone.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    // 상태바 높이(safe area) 재기
+    const probe = document.createElement("div")
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none"
+    document.body.appendChild(probe)
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight, top: probe.offsetHeight }))
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      probe.remove()
+    }
   }, [])
 
   useEffect(() => {

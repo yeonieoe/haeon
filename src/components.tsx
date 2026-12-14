@@ -18,7 +18,7 @@ export const STAGE_COLORS = ["", "#B7B4E8", "#A9C0EE", "#9FCBEF", "#C9D9EE", "#F
 export const REFLECT = ["#EF8A4A", "#EC7A20", "#EF8A4A", "#F38F32", "#F59A3C", "#F7A648", "#F9B256", "#FBBE66", "#FDCB78"]
 
 /* 폰 틀 크기 (App 에서 재서 내려줘요) */
-export const Screen = createContext({ w: 390, h: 844 })
+export const Screen = createContext({ w: 390, h: 844, top: 0 })
 export const useScreen = () => useContext(Screen)
 export const TAB_H = 84
 
@@ -237,22 +237,24 @@ type StageProps = {
   children: ReactNode
 }
 export function Stage({ height, tabs, scroll, bands = [], bg = PAPER, children }: StageProps) {
-  const { w, h } = useScreen()
+  const { w, h, top: safeTop } = useScreen()
   const sw = Math.min(w / 390, 1.25)
   const tabH = tabs ? TAB_H * sw : 0
+  // 다이내믹 아일랜드 폰은 상태바가 디자인(44)보다 길어서 그만큼 내려요
+  const top = Math.max(0, safeTop - 47)
   // 스크롤 화면은 가로 폭에, 나머지는 한 화면에 다 들어오게 맞춰요.
   // 폰이 디자인보다 납작해서 옆이 남으면 하늘·해·수평선을 양옆 끝까지 늘려요.
-  const s = scroll ? sw : Math.min(sw, (h - tabH) / height)
+  const s = scroll ? sw : Math.min(sw, (h - tabH - top) / height)
   const fits = true
   const left = (w - 390 * s) / 2
   const bleed = Math.max(0, left / s)
   return (
     <div className="stage" style={{ position: "absolute", inset: 0, bottom: tabH, overflowY: scroll || !fits ? "auto" : "hidden", overflowX: "hidden", background: bg }}>
-      <div style={{ position: "relative", height: height * s, minHeight: "100%" }}>
+      <div style={{ position: "relative", height: height * s + top, minHeight: "100%" }}>
         {bands.map((b, i) => (
-          <div key={i} style={{ position: "absolute", left: 0, right: 0, top: b.top * s, height: b.height * s, background: b.bg }} />
+          <div key={i} style={{ position: "absolute", left: 0, right: 0, top: b.top === 0 ? 0 : top + b.top * s, height: b.height * s + (b.top === 0 ? top : 0), background: b.bg }} />
         ))}
-        <div style={{ position: "absolute", left, top: 0, width: 390, height, transform: `scale(${s})`, transformOrigin: "top left" }}>
+        <div style={{ position: "absolute", left, top, width: 390, height, transform: `scale(${s})`, transformOrigin: "top left" }}>
           <Bleed.Provider value={bleed}>{children}</Bleed.Provider>
         </div>
       </div>

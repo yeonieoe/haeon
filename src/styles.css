@@ -24,7 +24,13 @@ input::placeholder { color: var(--muted-2); }
 .stage::-webkit-scrollbar { display: none; }
 
 /* 앱 화면: 휴대폰에서는 화면 전체 */
-.app-only { position: fixed; inset: 0; }
+/* 휴대폰 앱: 화면 전체에 고정, 문서 자체는 절대 안 움직여요 */
+html.app-mode, html.app-mode body { overflow: hidden; height: 100%; }
+html.app-mode body { position: fixed; inset: 0; }
+.app-only { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100dvh; }
+@media (display-mode: standalone) {
+  .app-only { height: 100vh; height: 100lvh; }
+}
 .phone { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
 .overlay { position: absolute; inset: 0; z-index: 20; animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
@@ -45,3 +51,13 @@ input::placeholder { color: var(--muted-2); }
 .topnav button.on { background: var(--ink); color: #fff; font-weight: 700; }
 .app-desk { min-height: 100vh; display: grid; place-items: center; padding: 72px 24px 24px; background: var(--sky); }
 .app-frame { width: min(390px, calc((100vh - 96px) * 390 / 844)); aspect-ratio: 390 / 844; border-radius: 8px; overflow: hidden; box-shadow: 0 24px 60px rgba(27, 42, 58, 0.18); }
+
+/* 웹사이트 */
+.site { background: var(--paper); min-height: 100vh; }
+.site-page { position: relative; width: 100%; max-width: 1440px; margin: 0 auto; overflow: hidden; }
+.site-slice { display: block; width: 100%; height: auto; margin-top: -0.5px; }
+.site-slice:first-child { margin-top: 0; }
+.hit { cursor: pointer; border-radius: 6px; }
+.hit:focus-visible { outline: 2px solid var(--sun-orange); outline-offset: 2px; }
+.site-qr { display: block; }
+.site-qr img { display: block; width: 100%; height: 100%; }

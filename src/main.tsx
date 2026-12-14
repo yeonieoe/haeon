@@ -33,6 +33,10 @@ function Root() {
     window.scrollTo(0, 0)
   }
 
+  useEffect(() => {
+    document.documentElement.classList.toggle("app-mode", view === "app" && !wide)
+  }, [view, wide])
+
   if (view === "app" && !wide)
     return (
       <div className="app-only">
