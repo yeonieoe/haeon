@@ -82,8 +82,10 @@ function GlowDefs({ id, stops, cx, cy, r, blur, noise }: { id: string; stops: St
 /** 하나의 빛 덩어리. (cx, cy) 는 svg 영역 안 좌표 */
 export function Glow({ x = 0, y = 0, w, h, cx, cy, r, stops, blur, noise = 0.14, style }: { x?: number; y?: number; w: number; h: number; cx: number; cy: number; r: number; stops: Stop[]; blur: number; noise?: number; style?: CSSProperties }) {
   const id = useSafeId()
+  const b = useContext(Bleed)
+  const e = full(x, w) ? b : 0
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", left: x, top: y, overflow: "hidden", pointerEvents: "none", ...style }} aria-hidden>
+    <svg width={w + 2 * e} height={h} viewBox={`${-e} 0 ${w + 2 * e} ${h}`} style={{ position: "absolute", left: x - e, top: y, overflow: "hidden", pointerEvents: "none", ...style }} aria-hidden>
       <GlowDefs id={id} stops={stops} cx={cx} cy={cy} r={r} blur={blur} noise={noise} />
       <circle cx={cx} cy={cy} r={r} fill={`url(#g${id})`} filter={`url(#f${id})`} />
     </svg>
@@ -132,9 +134,15 @@ export function T({ x, y, r, cx, size, weight = 400, color = INK, lh = "normal",
   return <p style={base}>{children}</p>
 }
 
-export const Rect = ({ x, y, w, h, bg, style }: { x: number; y: number; w: number; h: number; bg: string; style?: CSSProperties }) => (
-  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, background: bg, ...style }} />
-)
+/** 화면이 디자인보다 납작해서 옆이 남을 때, 가로 전체 요소를 양옆으로 늘리는 폭 (아트보드 단위) */
+export const Bleed = createContext(0)
+const full = (x: number, w: number) => x <= 0 && x + w >= 390
+
+export const Rect = ({ x, y, w, h, bg, style }: { x: number; y: number; w: number; h: number; bg: string; style?: CSSProperties }) => {
+  const b = useContext(Bleed)
+  const e = full(x, w) ? b : 0
+  return <div style={{ position: "absolute", left: x - e, top: y, width: w + 2 * e, height: h, background: bg, ...style }} />
+}
 export const Horizon = ({ y, a = 0.6 }: { y: number; a?: number }) => <Rect x={0} y={y} w={390} h={1.2} bg={`rgba(27,42,58,${a})`} />
 
 /* ---------- 버튼 · 칩 · 세그먼트 · 게이지 ---------- */
@@ -232,17 +240,21 @@ export function Stage({ height, tabs, scroll, bands = [], bg = PAPER, children }
   const { w, h } = useScreen()
   const sw = Math.min(w / 390, 1.25)
   const tabH = tabs ? TAB_H * sw : 0
-  // 항상 가로 폭에 맞춰요. 화면이 짧은 폰은 옆이 비는 대신 살짝 스크롤돼요.
-  const s = sw
-  const fits = height * s <= h - tabH + 1
+  // 스크롤 화면은 가로 폭에, 나머지는 한 화면에 다 들어오게 맞춰요.
+  // 폰이 디자인보다 납작해서 옆이 남으면 하늘·해·수평선을 양옆 끝까지 늘려요.
+  const s = scroll ? sw : Math.min(sw, (h - tabH) / height)
+  const fits = true
   const left = (w - 390 * s) / 2
+  const bleed = Math.max(0, left / s)
   return (
     <div className="stage" style={{ position: "absolute", inset: 0, bottom: tabH, overflowY: scroll || !fits ? "auto" : "hidden", overflowX: "hidden", background: bg }}>
       <div style={{ position: "relative", height: height * s, minHeight: "100%" }}>
         {bands.map((b, i) => (
           <div key={i} style={{ position: "absolute", left: 0, right: 0, top: b.top * s, height: b.height * s, background: b.bg }} />
         ))}
-        <div style={{ position: "absolute", left, top: 0, width: 390, height, transform: `scale(${s})`, transformOrigin: "top left" }}>{children}</div>
+        <div style={{ position: "absolute", left, top: 0, width: 390, height, transform: `scale(${s})`, transformOrigin: "top left" }}>
+          <Bleed.Provider value={bleed}>{children}</Bleed.Provider>
+        </div>
       </div>
     </div>
   )
