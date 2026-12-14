@@ -17,8 +17,8 @@ import ssl
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
+import http.client
+import urllib.parse
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -68,25 +68,52 @@ def ssl_context():
 
 
 class Rest:
-    """Supabase REST 를 파이썬 기본 기능으로 부르는 작은 도우미"""
+    """Supabase REST 를 파이썬 기본 기능으로 불러요.
+    연결을 매번 새로 열지 않고 이어서 써서(keep-alive) 응답이 빨라요."""
 
     def __init__(self, url, key):
-        self.base = url + "/rest/v1/"
+        u = urllib.parse.urlparse(url)
+        self.host = u.netloc
         self.headers = {
             "apikey": key,
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
+            "Connection": "keep-alive",
         }
         self.ctx = ssl_context()
+        self.local = threading.local()   # 스레드마다 연결 하나씩
+
+    def _conn(self, fresh=False):
+        c = getattr(self.local, "conn", None)
+        if fresh or c is None:
+            if c is not None:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+            c = http.client.HTTPSConnection(self.host, timeout=5, context=self.ctx)
+            self.local.conn = c
+        return c
 
     def call(self, method, path, body=None, want=False):
         data = json.dumps(body).encode() if body is not None else None
         headers = dict(self.headers)
         headers["Prefer"] = "return=representation" if want else "return=minimal"
-        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
-        with urllib.request.urlopen(req, timeout=6, context=self.ctx) as r:
-            raw = r.read()
-        return json.loads(raw) if raw else None
+        last = None
+        for attempt in range(2):
+            try:
+                c = self._conn(fresh=attempt > 0)
+                c.request(method, "/rest/v1/" + path, body=data, headers=headers)
+                r = c.getresponse()
+                raw = r.read()
+                if r.status >= 400:
+                    raise RuntimeError(f"HTTP {r.status}: {raw[:200].decode(errors='ignore')}")
+                return json.loads(raw) if raw else None
+            except RuntimeError:
+                raise
+            except Exception as e:      # 끊긴 연결이면 한 번 새로 열어서 다시 시도
+                last = e
+        raise last
 
     def get(self, path):
         return self.call("GET", path, want=True) or []
@@ -138,21 +165,10 @@ class Bridge:
         log(f"조명으로 -> {text}")
 
     def restore(self):
-        """아두이노는 USB 연결 때 처음부터 다시 켜지므로, 저장된 상태로 되돌려요."""
-        try:
-            rows = self.db.get("lamp_state?id=eq.1&select=*")
-            row = rows[0] if rows else None
-        except Exception as e:
-            log(f"상태 불러오기 실패: {e}")
-            row = None
-        if row:
-            self.level = int(row.get("level") or 0)
-            bright = int(row.get("brightness") or 40)
-            self.send(f"B{bright}")
-            time.sleep(0.15)
-            if self.level > 0:
-                self.send(f"L{self.level}")
-        self.set_state(level=self.level)
+        """아두이노가 다시 켜지면 조명은 0칸에서 시작해요. 앱도 0칸으로 맞춰요."""
+        self.level = 0
+        self.pending.clear()
+        self.set_state(level=0)
 
     def on_line(self, line: str):
         if not line:
@@ -178,15 +194,17 @@ class Bridge:
                 for k in ("text", "routine", "mood"):
                     if payload.get(k):
                         row[k] = payload[k]
+            self.set_state(level=n)
             try:
                 self.db.post("stamps", row)
             except Exception as e:
                 log(f"도장 저장 실패: {e}")
-            self.set_state(level=n)
         elif line.startswith("RESET"):
             self.level = 0
             self.pending.clear()
             self.set_state(level=0)
+        elif line.startswith("BRIGHT"):
+            pass
         elif line.startswith("LEVEL"):
             try:
                 self.level = int(line.split()[1])
@@ -240,7 +258,7 @@ class Bridge:
                 self.send("R")
             elif cmd.startswith("B"):
                 try:
-                    b = max(5, min(255, int(cmd[1:])))
+                    b = max(5, min(150, int(cmd[1:])))   # USB 전원이라 150까지만
                 except ValueError:
                     continue
                 self.send(f"B{b}")
@@ -265,8 +283,6 @@ def main():
     db = Rest(url, key)
     try:
         db.get("lamp_state?id=eq.1&select=id")
-    except urllib.error.HTTPError as e:
-        sys.exit(f"Supabase 에 접속했지만 오류가 났어요 ({e.code}). setup.sql 을 실행했는지 확인해 주세요.")
     except Exception as e:
         sys.exit(f"Supabase 에 접속하지 못했어요: {e}")
     port = find_port()

@@ -1,6 +1,6 @@
-import { Metric, Reflection, Sky, Sun, TABBAR, clamp, useScreenH, type ThemeKey } from "../components"
+import { Btn, Gauge, Glow, Horizon, MUTED, ORANGE, Rect, Reflections, SKY, Stage, T, sunStops, type ThemeKey } from "../components"
 import type { Lamp, Stamp } from "../lib/types"
-import { clock, fullStreak, keyOf, dayKey, longDate, partOfDay } from "../lib/time"
+import { clock, dayKey, fullStreak, keyOf, partOfDay, WEEK } from "../lib/time"
 
 type Props = {
   lamp: Lamp
@@ -12,72 +12,77 @@ type Props = {
   onSunrise: () => void
 }
 
+/** v15-01 오늘 */
 export function Today({ lamp, stamps, connected, live, theme, onRaise, onSunrise }: Props) {
-  const today = dayKey(new Date())
-  const todays = stamps.filter((s) => keyOf(s.created_at) === today)
-  const last = todays[0]
+  const now = new Date()
+  const today = dayKey(now)
+  const last = stamps.find((s) => keyOf(s.created_at) === today)
   const level = lamp.level
   const streak = fullStreak(stamps)
   const left = Math.max(0, 9 - level)
-  const H = useScreenH()
-  const compact = H < 760
-  const SKY = clamp(H - TABBAR - (compact ? 360 : 400), 170, 340)
-  const HORIZON = Math.round(SKY * 0.7)
-  const SUN = Math.round(SKY * 0.65)
+  // 칭찬이 쌓일수록 해가 수평선(278) 위로 떠올라요. 6칸일 때 Figma 위치(260)
+  const sunY = 330 - level * (70 / 6)
 
   return (
-    <div className="screen with-tabs">
-      <Sky style={{ height: SKY, flex: "none" }}>
-        <div style={{ position: "absolute", top: 22, left: 22, right: 22, display: "flex", justifyContent: "space-between", zIndex: 2 }}>
-          <p className="t-label">{longDate(new Date())}</p>
-          <p className={`t-caption status ${connected ? "on" : ""}`} style={{ color: "var(--ink)" }}>
-            {!live ? "미리보기" : connected ? "조명과 이어져 있어요" : "조명을 기다리고 있어요"}
-          </p>
-        </div>
-        <Sun size={SUN} cx="50%" horizon={HORIZON} level={level} theme={theme} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: HORIZON, bottom: 0, background: "linear-gradient(180deg, var(--sky-haze) 0%, var(--sky-horizon) 100%)" }} />
-        <div className="horizon" style={{ top: HORIZON }} />
-        <Reflection top={HORIZON + 8} level={level} width={300} gap={Math.max(2, Math.min(5, Math.round((SKY - HORIZON - 14) / 9 - 7)))} />
-      </Sky>
+    <Stage height={760} tabs bands={[{ top: 0, height: 398, bg: SKY }]}>
+      <Rect x={0} y={0} w={390} h={380} bg={SKY} />
+      <Rect x={0} y={278} w={390} h={120} bg="linear-gradient(180deg, #E6DCDC 0%, #CFDDEE 100%)" />
+      <Glow w={390} h={279} cx={195} cy={sunY} r={150} blur={6} stops={sunStops(theme)} style={{ transition: "none" }} />
+      <Horizon y={278} a={0.7} />
+      <Reflections top={287} gap={12} level={level} />
 
-      <div className="panel" style={{ flex: 1, display: "flex", flexDirection: "column", paddingTop: compact ? 16 : 24, paddingBottom: compact ? 16 : 24 }}>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <p className="t-label">오늘의 해</p>
-          <p className="t-label orange">{partOfDay()}</p>
-        </div>
+      <T x={22} y={54} size={14} weight={600}>
+        {now.getMonth() + 1}월 {now.getDate()}일 {WEEK[now.getDay()]}요일
+      </T>
+      <T r={22} y={56} size={12} color={MUTED} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ width: 6, height: 6, borderRadius: 3, background: !live || connected ? ORANGE : "#8A9BAE" }} />
+        {!live ? "미리보기" : connected ? "조명과 이어져 있어요" : "조명을 기다리고 있어요"}
+      </T>
 
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 4 }}>
-          <p className="t-display" style={compact ? { fontSize: 72, lineHeight: "80px" } : undefined} aria-label={`${level}칸`}>
-            {level}
-          </p>
-          <p className="t-headline muted" style={{ fontWeight: 400, fontSize: 22, marginBottom: 18 }}>
-            / 9
-          </p>
-          <div style={{ marginLeft: "auto", marginBottom: 20, textAlign: "left", maxWidth: 170 }}>
-            <p className="t-title">{last?.text || (last ? "칭찬 한 줄을 남겨 주세요" : "첫 도장을 기다려요")}</p>
-            <p className="t-caption muted">{last ? `${clock(last.created_at)}에 쌓았어요` : "조명 위 도장을 꾹 눌러요"}</p>
-          </div>
-        </div>
+      <T x={22} y={421} size={14} weight={700}>
+        오늘의 해
+      </T>
+      <T r={22} y={422} size={14} weight={600} color={ORANGE}>
+        {partOfDay(now)}
+      </T>
+      <T x={18} y={439} size={96} weight={700} lh={108}>
+        {level}
+      </T>
+      <T x={86} y={502} size={24} weight={500} color={MUTED}>
+        / 9
+      </T>
+      <T x={200} y={491} size={17} weight={600} maxW={168}>
+        {last ? last.text || "칭찬 한 줄을 남겨 주세요" : "첫 도장을 기다려요"}
+      </T>
+      <T x={200} y={517} size={12} color={MUTED}>
+        {last ? `${clock(last.created_at)}에 쌓았어요` : "조명 위 도장을 꾹 눌러요"}
+      </T>
+      <Rect x={22} y={561} w={346} h={1} bg="#C9D6E2" />
 
-        <div className="rule" style={{ margin: compact ? "4px 0 12px" : "8px 0 18px" }} />
+      <T x={22} y={593} size={12} color={MUTED}>
+        해가 다 뜨기까지
+      </T>
+      <T x={22} y={611} size={22} weight={700}>
+        {left === 0 ? "다 떴어요" : `칭찬 ${left}번`}
+      </T>
+      <Gauge x={153.5} y={593} ratio={level / 9} />
+      <T x={200} y={593} size={12} color={MUTED}>
+        이어서 채운 날
+      </T>
+      <T x={200} y={611} size={22} weight={700}>
+        {streak}일째
+      </T>
+      <Gauge x={346.5} y={593} ratio={Math.min(1, streak / 7)} />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 }}>
-          <Metric label="해가 다 뜨기까지" value={left === 0 ? "다 떴어요" : `칭찬 ${left}번`} ratio={level / 9} />
-          <Metric label="이어서 채운 날" value={streak > 0 ? `${streak}일째` : "오늘 첫날"} ratio={Math.min(1, streak / 7)} />
-        </div>
-
-        <div style={{ marginTop: "auto", paddingTop: compact ? 16 : 24 }}>
-          {level >= 9 ? (
-            <button className="btn btn-primary" onClick={onSunrise}>
-              오늘 뜬 해 보기
-            </button>
-          ) : (
-            <button className="btn btn-primary" onClick={onRaise}>
-              해 띄우기
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+      {level >= 9 ? (
+        <Btn y={677} onClick={onSunrise}>
+          오늘 뜬 해 보기
+        </Btn>
+      ) : (
+        <Btn y={677} onClick={onRaise}>
+          해 띄우기
+        </Btn>
+      )}
+    </Stage>
   )
 }

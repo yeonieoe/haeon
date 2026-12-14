@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Icon, Logo, ScreenH, Sky, type ThemeKey } from "./components"
+import { INK, Logo, Screen, TabBar, type Tab, type ThemeKey } from "./components"
 import { useHaeon } from "./lib/useHaeon"
 import type { PraiseInput, Stamp } from "./lib/types"
 import { fullStreak } from "./lib/time"
@@ -10,17 +10,10 @@ import { Record } from "./screens/Record"
 import { Light } from "./screens/Light"
 import { Together } from "./screens/Together"
 
-type Tab = "today" | "record" | "light" | "together"
 type Overlay = { kind: "memo"; editing: Stamp | null } | { kind: "moment"; stamp: Stamp } | { kind: "sunrise" } | null
 
-const TABS: [Tab, string][] = [
-  ["today", "오늘"],
-  ["record", "기록"],
-  ["light", "빛"],
-  ["together", "함께"],
-]
-
-export default function App() {
+/** 해온 앱 (폰 틀 안) */
+export default function HaeonApp() {
   const [tab, setTab] = useState<Tab>("today")
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [opening, setOpening] = useState(true)
@@ -47,12 +40,14 @@ export default function App() {
   }, [])
 
   const h = useHaeon(onNewStamp)
+
+  // 폰 틀 크기 재기
   const phone = useRef<HTMLElement>(null)
-  const [screenH, setScreenH] = useState(844)
+  const [size, setSize] = useState({ w: 390, h: 844 })
   useEffect(() => {
     const el = phone.current
     if (!el) return
-    const ro = new ResizeObserver(() => setScreenH(el.clientHeight))
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -97,17 +92,7 @@ export default function App() {
   const streak = fullStreak(h.stamps)
 
   return (
-    <div className="shell">
-      <aside className="side">
-        <Logo size={72} color="var(--ink)" />
-        <p className="t-headline">해 온 만큼, 해가 떠요</p>
-        <p className="t-body muted">
-          조명 위 도장을 누르면 판이 한 장씩 켜지고, 이 화면의 해도 함께 떠올라요. 앱에서 해를 띄우면 조명이 같이 켜져요.
-        </p>
-        <p className="t-caption muted">휴대폰으로 열면 화면 전체로 볼 수 있어요</p>
-      </aside>
-
-      <ScreenH.Provider value={screenH}>
+    <Screen.Provider value={size}>
       <main className="phone" ref={phone}>
         {tab === "today" && (
           <Today
@@ -129,7 +114,7 @@ export default function App() {
             setTheme={setTheme}
             onApply={async (b) => {
               const ok = await h.setBrightness(b)
-              say(ok ? `밝기를 ${Math.round((b / 255) * 100)}%로 맞췄어요` : "조명에 보내지 못했어요")
+              say(ok ? `밝기를 ${Math.round((b / 150) * 100)}%로 맞췄어요` : "조명에 보내지 못했어요")
             }}
             onClear={async () => {
               const ok = await h.clearLamp()
@@ -141,22 +126,15 @@ export default function App() {
           <Together
             myDays={streak}
             onInvite={() => {
-              void navigator.clipboard?.writeText(window.location.href).then(
+              const url = window.location.origin + window.location.pathname + "?view=app"
+              void navigator.clipboard?.writeText(url).then(
                 () => say("초대 링크를 복사했어요"),
-                () => say(window.location.href),
+                () => say(url),
               )
             }}
           />
         )}
-
-        <nav className="tabbar" aria-label="메뉴">
-          {TABS.map(([k, label]) => (
-            <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>
-              {Icon[k]}
-              <span className="t-tab">{label}</span>
-            </button>
-          ))}
-        </nav>
+        <TabBar tab={tab} onTab={setTab} />
 
         {overlay?.kind === "memo" && (
           <Memo nextLevel={Math.min(9, h.lamp.level + 1)} editing={overlay.editing} busy={busy} onSubmit={submitPraise} onClose={() => setOverlay(null)} />
@@ -171,9 +149,10 @@ export default function App() {
         {overlay?.kind === "sunrise" && (
           <Sunrise
             stamps={h.stamps}
-            onRecord={() => {
+            onSave={() => {
               setOverlay(null)
               setTab("record")
+              say("오늘의 해를 기록에 담았어요")
             }}
             onClose={() => setOverlay(null)}
           />
@@ -185,28 +164,30 @@ export default function App() {
           </div>
         )}
 
-        {(opening || !h.ready) && (
-          <Sky
-            className="overlay"
-            style={{
-              zIndex: 50,
-              alignItems: "center",
-              justifyContent: "center",
-              background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 40%, var(--sky-haze) 75%, var(--sky-horizon) 100%)",
-              animation: !opening && h.ready ? "fade 400ms forwards" : undefined,
-            }}
-          >
-            <Logo size={64} />
-            <p className="t-body white" style={{ marginTop: 14 }}>
-              해 온 만큼, 해가 떠요
-            </p>
-            <p className="t-caption" style={{ position: "absolute", bottom: 48 }}>
-              해온 조명에 연결하고 있어요
-            </p>
-          </Sky>
-        )}
+        {(opening || !h.ready) && <Opening fading={!opening && h.ready} />}
       </main>
-      </ScreenH.Provider>
+    </Screen.Provider>
+  )
+}
+
+/** v15-00 오프닝 */
+function Opening({ fading }: { fading: boolean }) {
+  return (
+    <div
+      className="overlay"
+      style={{
+        zIndex: 50,
+        background: "linear-gradient(180deg, #A7B2E4 0%, #BCD3EE 50%, #EED7CD 85%, #F0BD9F 100%)",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        animation: fading ? "fade 400ms forwards" : undefined,
+      }}
+    >
+      <Logo size={61.8} />
+      <p style={{ marginTop: 12, fontSize: 17, fontWeight: 600, color: "#FFFFFF" }}>해 온 만큼, 해가 떠요</p>
+      <p style={{ position: "absolute", bottom: 72, left: 0, right: 0, textAlign: "center", fontSize: 13, fontWeight: 500, color: INK, opacity: 0.7 }}>해온 조명에 연결하고 있어요</p>
     </div>
   )
 }

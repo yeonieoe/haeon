@@ -1,124 +1,123 @@
-import { Reflection, Sky, Sun, clamp, useScreenH } from "../components"
+import { Btn, Glow, Horizon, MUTED, Rect, Reflections, SKY, Stage, SUN_GOLDEN, SUN_RISE, T } from "../components"
 import type { Stamp } from "../lib/types"
 import { ORDINAL, countByDay, fullStreak, keyOf, objParticle } from "../lib/time"
 
-/** 도장 순간: 도장이 찍힐 때마다 */
+/** v15-02 도장 순간 */
 export function Moment({ stamp, onWrite, onClose }: { stamp: Stamp; onWrite: () => void; onClose: () => void }) {
   const n = stamp.level
-  const H = useScreenH()
-  const sc = Math.min(1, (H - 300) / 544)
-  const RING_TOP = 150
   return (
     <div className="overlay">
-      <Sky style={{ flex: 1, display: "flex", flexDirection: "column", background: "linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-horizon) 100%)" }}>
-        <div style={{ position: "relative", height: 560 * sc, flex: "none" }}>
-        <div style={{ position: "absolute", left: "50%", top: 0, width: 390, height: 560, marginLeft: -195, transform: `scale(${sc})`, transformOrigin: "top center" }}>
-        <div className="sun" style={{ width: 340, height: 340, left: "calc(50% - 170px)", top: 90, filter: "blur(28px)" }} />
-        {/* 조명 판 아홉 장을 겹친 링 */}
-        <div className="rings" style={{ top: RING_TOP, width: 230, height: 300 }}>
-          {Array.from({ length: 9 }, (_, i) => (
-            <span key={i} className={i < 9 - n ? "dim" : ""} style={{ top: i * 26, height: 90 }} />
-          ))}
-        </div>
-        <div style={{ position: "absolute", top: RING_TOP + 70, left: 0, right: 0, textAlign: "center", color: "var(--white)" }}>
-          <p className="t-display" style={{ fontSize: 110, lineHeight: "116px" }}>
-            {n}
-          </p>
-          <p className="t-body">/ 9</p>
-        </div>
-        </div>
-        </div>
+      <Stage height={844} bg={SKY}>
+        <Rect x={0} y={0} w={390} h={844} bg={SKY} />
+        <Glow w={390} h={844} cx={195} cy={309} r={230} blur={12} stops={SUN_RISE} />
+        {/* 조명 판 아홉 장: 켜진 판은 흰 실선, 남은 판은 점선 */}
+        <svg width={390} height={844} style={{ position: "absolute", left: 0, top: 0 }} aria-hidden>
+          {Array.from({ length: 9 }, (_, i) => {
+            const on = i < n
+            return (
+              <circle
+                key={i}
+                cx={195}
+                cy={259 - 15 * i + 115}
+                r={on ? 114.4 : 114.6}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeOpacity={on ? 0.95 : 0.45}
+                strokeWidth={on ? 1.2 : 0.8}
+                strokeDasharray={on ? undefined : "3 4"}
+              />
+            )
+          })}
+        </svg>
+        <T cx={195} y={254} size={120} weight={700} lh={140} color="#FFFFFF">
+          {n}
+        </T>
+        <T cx={195} y={380} size={18} weight={500} color="rgba(255,255,255,0.9)">
+          / 9
+        </T>
 
-        <div style={{ marginTop: "auto", padding: "0 22px 22px", position: "relative" }}>
-          <p className="t-label">도장이 찍혔어요</p>
-          <h1 className="t-headline" style={{ marginTop: 8 }}>
-            {ORDINAL[n]} 번째 칭찬에
-            <br />
-            해가 더 떠올랐어요
-          </h1>
-          <p className="t-caption muted" style={{ marginTop: 10 }}>
-            {stamp.text ? `${stamp.text}${objParticle(stamp.text)} 칭찬했어요` : stamp.source === "lamp" ? "조명에서 도장을 찍었어요" : "앱에서 해를 띄웠어요"}
-          </p>
-          <div style={{ marginTop: 40, display: "grid", gap: 10 }}>
-            {stamp.text ? (
-              <button className="btn btn-primary" onClick={onClose}>
-                확인
-              </button>
-            ) : (
-              <>
-                <button className="btn btn-primary" onClick={onWrite}>
-                  칭찬 한 줄 남기기
-                </button>
-                <button className="btn btn-text" style={{ margin: "4px auto 0" }} onClick={onClose}>
-                  나중에 남길게요
-                </button>
-              </>
-            )}
-          </div>
+        <T x={22} y={552} size={14} weight={600}>
+          도장이 찍혔어요
+        </T>
+        <div style={{ position: "absolute", left: 22, top: 578, fontSize: 30, fontWeight: 700, lineHeight: "38px", whiteSpace: "nowrap" }}>
+          {ORDINAL[n]} 번째 칭찬에
+          <br />
+          해가 더 떠올랐어요
         </div>
-      </Sky>
+        <T x={22} y={665} size={13} color="rgba(27,42,58,0.7)" maxW={346}>
+          {stamp.text ? `${stamp.text.replace(/[.!?~\s]+$/, "")}${objParticle(stamp.text.replace(/[.!?~\s]+$/, ""))} 칭찬했어요` : stamp.source === "lamp" ? "조명에서 도장을 찍었어요" : "앱에서 해를 띄웠어요"}
+        </T>
+
+        {stamp.text ? (
+          <Btn y={741} onClick={onClose}>
+            확인
+          </Btn>
+        ) : (
+          <>
+            <Btn y={741} onClick={onWrite}>
+              칭찬 한 줄 남기기
+            </Btn>
+            <button onClick={onClose} style={{ position: "absolute", left: 0, width: 390, top: 806, fontSize: 13, color: MUTED, padding: 6 }}>
+              나중에 남길게요
+            </button>
+          </>
+        )}
+      </Stage>
     </div>
   )
 }
 
-/** 해 뜬 순간: 아홉 번째 칭찬 */
-export function Sunrise({ stamps, onRecord, onClose }: { stamps: Stamp[]; onRecord: () => void; onClose: () => void }) {
+/** v15-04 해 뜬 순간 */
+export function Sunrise({ stamps, onSave, onClose }: { stamps: Stamp[]; onSave: () => void; onClose: () => void }) {
   const streak = fullStreak(stamps)
   const now = new Date()
-  const monthFull = [...countByDay(stamps).entries()].filter(([k, c]) => {
-    const d = new Date(k + "T00:00:00")
-    return c >= 9 && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-  }).length
-  const total = stamps.filter((s) => keyOf(s.created_at).slice(0, 7) === keyOf(now.toISOString()).slice(0, 7)).length
+  const ym = keyOf(now.toISOString()).slice(0, 7)
+  const monthFull = [...countByDay(stamps).entries()].filter(([k, c]) => c >= 9 && k.startsWith(ym)).length
+  const total = stamps.filter((s) => keyOf(s.created_at).startsWith(ym)).length
   const toNext = streak < 7 ? 7 - streak : streak < 14 ? 14 - streak : 0
   const nextName = streak < 7 ? "오로라 밤" : "노을"
-  const H = useScreenH()
-  const SKY = clamp(H - 250, 330, 590)
-  const HORIZON = Math.round(SKY * 0.85)
-  const SUN = Math.round(SKY * 0.44)
 
   return (
-    <div className="overlay" style={{ background: "var(--paper)", overflowY: "auto" }}>
-      <Sky style={{ height: SKY, flex: "none" }}>
-        <div style={{ position: "absolute", top: 22, left: 22, right: 22 }}>
-          <p className="t-label">오늘의 해가 떴어요</p>
-          <h1 className="t-headline" style={{ marginTop: 10 }}>
-            아홉 번의 칭찬으로
-            <br />
-            해가 다 떴어요
-          </h1>
+    <div className="overlay">
+      <Stage height={844} bands={[{ top: 0, height: 590, bg: SKY }]}>
+        <Rect x={0} y={0} w={390} h={520} bg={SKY} />
+        <Rect x={0} y={500} w={390} h={90} bg="linear-gradient(180deg, #F1DCCF 0%, #DCE6F1 100%)" />
+        <Glow w={390} h={499} cx={196.5} cy={350.5} r={136.5} blur={5.3} stops={SUN_GOLDEN} />
+        <Horizon y={499} a={0.7} />
+        <Reflections top={506} gap={9} level={9} />
+
+        <T x={22} y={54} size={14} weight={600}>
+          오늘의 해가 떴어요
+        </T>
+        <div style={{ position: "absolute", left: 22, top: 91, fontSize: 30, fontWeight: 700, lineHeight: "normal", whiteSpace: "nowrap" }}>
+          아홉 번의 칭찬으로
+          <br />
+          해가 다 떴어요
         </div>
-        <Sun size={SUN} cx="50%" horizon={HORIZON} level={9} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: HORIZON, bottom: 0, background: "linear-gradient(180deg, var(--sky-haze) 0%, var(--sky-horizon) 100%)" }} />
-        <div className="horizon" style={{ top: HORIZON }} />
-        <Reflection top={HORIZON + 8} level={9} width={330} gap={Math.max(1, Math.min(5, Math.round((SKY - HORIZON - 14) / 9 - 7)))} />
-      </Sky>
-      <div className="panel" style={{ flex: 1 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 12 }}>
-          <div>
-            <p className="t-headline">{streak}일</p>
-            <p className="t-caption muted">이어서 채운 날</p>
-          </div>
-          <div>
-            <p className="t-headline">{monthFull}일</p>
-            <p className="t-caption muted">이번 달에 뜬 해</p>
-          </div>
-          <div style={{ textAlign: "right" }}>
-            <p className="t-headline">{total}</p>
-            <p className="t-caption muted">이번 달 칭찬</p>
-          </div>
+
+        <div style={{ position: "absolute", left: 0, width: 390, top: 610, display: "flex", justifyContent: "center", gap: 80 }}>
+          {[
+            [`${streak}일`, "이어서 채운 날"],
+            [`${monthFull}일`, "이번 달에 뜬 해"],
+            [`${total}`, "쌓은 칭찬"],
+          ].map(([v, l]) => (
+            <div key={l} style={{ position: "relative", height: 55 }}>
+              <p style={{ fontSize: 30, fontWeight: 700, lineHeight: "normal", whiteSpace: "nowrap" }}>{v}</p>
+              <p style={{ position: "absolute", top: 40, fontSize: 12, color: MUTED, whiteSpace: "nowrap" }}>{l}</p>
+            </div>
+          ))}
         </div>
-        <div className="rule" style={{ margin: "16px 0 14px" }} />
-        <p className="t-caption">{toNext > 0 ? `${toNext}일 더 이어 채우면 ${nextName} 빛이 열려요` : "모든 빛이 열렸어요"}</p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 20 }}>
-          <button className="btn btn-outline" onClick={onRecord}>
-            기록 보기
-          </button>
-          <button className="btn btn-ink" onClick={onClose}>
-            확인
-          </button>
-        </div>
-      </div>
+        <Rect x={22} y={685} w={346} h={1} bg="#C9D6E2" />
+        <T x={22} y={702} size={13}>
+          {toNext > 0 ? `${toNext}일 이어 채우면 ${nextName} 빛이 열려요` : "모든 빛이 열렸어요"}
+        </T>
+        <Btn x={22} y={741} w={161} kind="line" onClick={onSave}>
+          해 저장
+        </Btn>
+        <Btn x={207} y={741} w={161} kind="ink" onClick={onClose}>
+          확인
+        </Btn>
+      </Stage>
     </div>
   )
 }
