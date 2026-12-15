@@ -52,7 +52,7 @@ html.app-mode, html.app-mode body { background: #a7b2e4; } /* 상태바 뒤 색 
 
 /* 웹사이트 */
 .site { background: var(--paper); min-height: 100vh; }
-.site-page { position: relative; width: 100%; max-width: 1440px; margin: 0 auto; overflow: hidden; }
+.site-page { position: relative; width: 100%; overflow: hidden; }
 .site-slice { display: block; width: 100%; height: auto; margin-top: -0.5px; }
 .site-slice:first-child { margin-top: 0; }
 .hit { cursor: pointer; border-radius: 6px; }
