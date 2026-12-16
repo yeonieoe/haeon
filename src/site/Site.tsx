@@ -10,6 +10,8 @@ const H = 16753
 // 구역 높이 (Figma 좌표에서 자른 위치 그대로, 합 = 16753)
 const SECTIONS = [886, 380, 1444, 1052, 1520, 772, 1438, 483, 1203, 393, 729, 740, 750, 710, 555, 1358, 494, 390, 556, 520, 380]
 const BASE = import.meta.env.BASE_URL
+// 이미지를 바꾸면 이 숫자를 올려요 (브라우저가 예전 이미지를 기억하지 않게)
+const IMG_V = "v2-1216"
 const ANCHOR = { about: 2587, service: 8091, system: 13055 }
 
 /** Figma 좌표 → 페이지 비율 */
@@ -58,7 +60,7 @@ export default function Site({ onOpenApp }: { onOpenApp: () => void }) {
         {SECTIONS.map((h, i) => (
           <img
             key={i}
-            src={`${BASE}web/s${String(i + 1).padStart(2, "0")}.jpg`}
+            src={`${BASE}web/s${String(i + 1).padStart(2, "0")}.jpg?${IMG_V}`}
             alt=""
             width={W}
             height={h}
